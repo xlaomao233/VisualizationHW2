@@ -2,32 +2,272 @@
 <html>
 <head>
     <meta charset="UTF-8">
-    <title>地铁距离与房价关系可视化</title>
+    <title>地铁距离与房价标题可视化</title>
     <script src="https://cdn.jsdelivr.net/npm/vega@5"></script>
     <script src="https://cdn.jsdelivr.net/npm/vega-lite@5"></script>
     <script src="https://cdn.jsdelivr.net/npm/vega-embed@6"></script>
     <style>
-        body { font-family: Arial, sans-serif; margin: 0; background-color: #f5f5f5; display: flex; }
-        .sidebar { width: 200px; background-color: #333; color: white; padding: 20px; height: 100vh; position: fixed; }
-        .sidebar h3 { margin-top: 0; color: #fff; }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body { 
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+            margin: 0; 
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 50%, #ffecd2 100%);
+            min-height: 100vh;
+            display: flex;
+        }
+        
+        .sidebar { 
+            width: 250px; 
+            background: linear-gradient(180deg, #2d1f1f 0%, #4a3a2e 50%, #6b5344 100%);
+            color: white; 
+            padding: 30px 20px; 
+            height: 100vh; 
+            position: fixed;
+            box-shadow: 4px 0 15px rgba(0,0,0,0.3);
+            z-index: 1000;
+        }
+        
+        .sidebar h3 { 
+            margin-top: 0; 
+            color: #fff; 
+            font-size: 24px;
+            font-weight: 600;
+            margin-bottom: 30px;
+            text-align: center;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+        
         .sidebar ul { list-style: none; padding: 0; }
-        .sidebar li { margin: 10px 0; }
-        .sidebar a { color: #ddd; text-decoration: none; display: block; padding: 10px; border-radius: 5px; }
-        .sidebar a:hover, .sidebar a.active { background-color: #555; color: white; }
-        .container { flex: 1; margin-left: 220px; padding: 20px; }
-        .chart-container { max-width: 1200px; margin: 0 auto; background-color: white; padding: 20px; border-radius: 10px; box-shadow: 0 0 10px rgba(0,0,0,0.1); margin-bottom: 20px; }
-        .chart { margin: 20px 0; }
-        h1 { text-align: center; color: #333; }
-        h2 { color: #555; border-bottom: 2px solid #e0e0e0; padding-bottom: 10px; }
-        .row { display: flex; gap: 20px; margin: 20px 0; }
-        .col { flex: 1; }
-        .loading { text-align: center; padding: 20px; color: #666; }
-        #filters { display: flex; gap: 20px; margin-bottom: 20px; flex-wrap: wrap; }
+        .sidebar li { margin: 5px 0; }
+        
+        .sidebar a { 
+            color: #ecf0f1; 
+            text-decoration: none; 
+            display: block; 
+            padding: 15px 20px; 
+            border-radius: 10px;
+            transition: all 0.3s ease;
+            font-weight: 500;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .sidebar a::before {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: 0;
+            height: 100%;
+            width: 4px;
+            background: #f39c12;
+            transform: scaleY(0);
+            transition: transform 0.3s ease;
+        }
+        
+        .sidebar a:hover { 
+            background: rgba(243, 156, 18, 0.3);
+            color: white;
+            transform: translateX(5px);
+        }
+        
+        .sidebar a:hover::before,
+        .sidebar a.active::before {
+            transform: scaleY(1);
+        }
+        
+        .sidebar a.active { 
+            background: linear-gradient(90deg, rgba(243, 156, 18, 0.5) 0%, rgba(243, 156, 18, 0.1) 100%);
+            color: white;
+            font-weight: 600;
+        }
+        
+        .container { 
+            flex: 1; 
+            margin-left: 270px; 
+            padding: 30px;
+            max-width: calc(100% - 270px);
+        }
+        
+        h1 { 
+            text-align: center; 
+            color: #fff; 
+            font-size: 36px;
+            font-weight: 700;
+            margin-bottom: 30px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+            letter-spacing: 1px;
+        }
+        
+        .chart-container { 
+            max-width: 1200px; 
+            margin: 0 auto 30px auto; 
+            background: rgba(255, 255, 255, 0.95);
+            padding: 30px; 
+            border-radius: 20px; 
+            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+            backdrop-filter: blur(10px);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+        
+        .chart-container:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 15px 50px rgba(0,0,0,0.3);
+        }
+        
+        h2 { 
+            color: #2c3e50; 
+            border-bottom: 3px solid #f39c12;
+            padding-bottom: 15px;
+            margin-bottom: 25px;
+            font-size: 24px;
+            font-weight: 600;
+        }
+        
+        #filters { 
+            display: flex; 
+            gap: 20px; 
+            margin-bottom: 25px; 
+            flex-wrap: wrap;
+            align-items: center;
+        }
+        
+        #filters > div {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        #filters label {
+            color: #2c3e50;
+            font-weight: 600;
+            font-size: 14px;
+        }
+        
+        #filters select {
+            padding: 12px 20px;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            background: white;
+            color: #2c3e50;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            min-width: 150px;
+        }
+        
+        #filters select:hover {
+            border-color: #f39c12;
+        }
+        
+        #filters select:focus {
+            outline: none;
+            border-color: #f39c12;
+            box-shadow: 0 0 0 3px rgba(243, 156, 18, 0.3);
+        }
+        
+        .loading { 
+            text-align: center; 
+            padding: 40px; 
+            color: #7f8c8d;
+            font-size: 18px;
+            font-weight: 500;
+        }
+        
+        .doc-content {
+            line-height: 1.8;
+            color: #2c3e50;
+        }
+        
+        .doc-content h3 {
+            color: #e67e22;
+            margin-top: 25px;
+            margin-bottom: 15px;
+            font-size: 20px;
+            font-weight: 600;
+        }
+        
+        .doc-content h4 {
+            color: #d35400;
+            margin-top: 20px;
+            margin-bottom: 10px;
+            font-size: 18px;
+            font-weight: 600;
+        }
+        
+        .doc-content p {
+            margin-bottom: 15px;
+            text-align: justify;
+        }
+        
+        .doc-content ul, .doc-content ol {
+            margin-left: 25px;
+            margin-bottom: 15px;
+        }
+        
+        .doc-content li {
+            margin-bottom: 8px;
+        }
+        
+        .doc-content strong {
+            color: #e74c3c;
+            font-weight: 600;
+        }
+        
+        @media (max-width: 1024px) {
+            .sidebar { 
+                width: 200px;
+            }
+            .container { 
+                margin-left: 220px;
+                max-width: calc(100% - 220px);
+            }
+        }
+        
         @media (max-width: 768px) {
-            body { flex-direction: column; }
-            .sidebar { width: 100%; height: auto; position: relative; }
-            .container { margin-left: 0; }
-            .row { flex-direction: column; }
+            body { 
+                flex-direction: column; 
+            }
+            .sidebar { 
+                width: 100%; 
+                height: auto; 
+                position: relative;
+                padding: 20px;
+            }
+            .sidebar h3 {
+                margin-bottom: 15px;
+            }
+            .sidebar ul {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 10px;
+            }
+            .sidebar li {
+                margin: 0;
+            }
+            .sidebar a {
+                padding: 10px 15px;
+                font-size: 14px;
+            }
+            .container { 
+                margin-left: 0;
+                max-width: 100%;
+                padding: 20px;
+            }
+            h1 {
+                font-size: 28px;
+            }
+            #filters {
+                flex-direction: column;
+                align-items: stretch;
+            }
+            #filters > div {
+                width: 100%;
+            }
+            #filters select {
+                width: 100%;
+            }
         }
     </style>
 </head>
@@ -39,11 +279,12 @@
             <li><a href="#" class="chart-link active" data-chart="scatter-plot">房价与地铁距离</a></li>
             <li><a href="#" class="chart-link" data-chart="map-view">房源分布地图</a></li>
             <li><a href="#" class="chart-link" data-chart="time-trend">房价时间趋势</a></li>
+            <li><a href="#" class="chart-link" data-chart="documentation">文档记录</a></li>
         </ul>
     </div>
     
     <div class="container">
-        <h1>离地铁越近，房价真的越高吗？不同区域差异如何</h1>
+        <h1>地铁距离与房价标题可视化</h1>
         
         <!-- 筛选器 -->
         <div class="chart-container">
@@ -130,6 +371,149 @@
             <h2>房价时间趋势</h2>
             <div id="time-trend">
                 <div class="loading">加载中...</div>
+            </div>
+        </div>
+        
+        <!-- 文档记录 -->
+        <div class="chart-container" id="documentation-container" style="display: none;">
+            <h2>文档记录</h2>
+            <div id="documentation">
+                <div class="doc-content">
+                    <h3>1. 可视化方案旨在解答什么问题？</h3>
+                    <p>本项目旨在探索新加坡二手组屋（HDB resale flat）的售价是否会受到其与最近地铁站（MRT）距离的影响，并进一步分析这一关系在不同区域、房型和时间范围内是否存在差异。</p>
+                    <p>具体而言，本项目希望回答以下问题：</p>
+                    <ul>
+                        <li>离地铁站越近，房价是否真的越高？</li>
+                        <li>不同区域（Town）之间，这种关系是否一致？</li>
+                        <li>不同房型（如 3-room、4-room、5-room）是否呈现不同的价格趋势？</li>
+                        <li>在不同年份中，房价与 MRT 距离之间的关系是否发生了变化？</li>
+                    </ul>
+                    <p>相比单纯展示房价或区域平均值，本项目更加关注"房价—交通便利性"之间的联系。</p>
+                    
+                    <h3>2. 设计决策的依据</h3>
+                    <h4>2.1 为什么选择散点图？</h4>
+                    <p>项目的核心问题是分析两个连续变量之间的关系：</p>
+                    <ul>
+                        <li>横轴：房屋距离最近 MRT 站的距离</li>
+                        <li>纵轴：房屋转售价格</li>
+                    </ul>
+                    <p>散点图是展示两个连续变量关系最合适的图表类型。通过散点图，用户可以直接观察：</p>
+                    <ul>
+                        <li>房价是否随着距离增加而下降</li>
+                        <li>数据是否呈现明显趋势</li>
+                        <li>是否存在离群点</li>
+                        <li>不同区域或房型是否形成不同的数据簇</li>
+                    </ul>
+                    <p>为了避免大量数据点重叠，图中将适当设置点的透明度，并支持缩放功能，以便用户查看局部细节。</p>
+                    
+                    <h4>2.2 为什么加入交互功能？</h4>
+                    <p>本次作业强调"交互式探索"，因此本项目加入了以下交互设计：</p>
+                    <p><strong>（1）动态筛选</strong></p>
+                    <p>用户可以通过下拉菜单和滑块筛选：</p>
+                    <ul>
+                        <li>房型（3-room、4-room、5-room 等）</li>
+                        <li>区域（Town）</li>
+                        <li>年份范围</li>
+                    </ul>
+                    <p>这样可以帮助用户逐步缩小分析范围，探索特定条件下的房价规律。</p>
+                    <p>例如，用户可以只查看 2023 年的 4-room 住宅，并比较不同区域中距离 MRT 与房价的关系。</p>
+                    
+                    <p><strong>（2）缩放与拖动（Zoom / Pan）</strong></p>
+                    <p>由于数据点数量较多，用户需要能够缩放图表并拖动视图，以便查看某一区间的数据。</p>
+                    <p>例如，用户可以放大"距离 MRT 小于 1 公里"的区域，观察是否存在更明显的价格差异。</p>
+                    
+                    <p><strong>（3）鼠标悬停提示（Tooltip）</strong></p>
+                    <p>当用户将鼠标悬停在某个点上时，系统会显示：</p>
+                    <ul>
+                        <li>房屋所在区域</li>
+                        <li>房型</li>
+                        <li>转售价格</li>
+                        <li>与最近 MRT 的距离</li>
+                        <li>交易年份</li>
+                    </ul>
+                    <p>Tooltip 可以帮助用户快速获取具体信息，而不需要在图中直接显示大量文字。</p>
+                    
+                    <h4>2.3 为什么加入地图视图？</h4>
+                    <p>除了散点图之外，项目还增加了一个地图辅助视图，用于展示房屋与 MRT 站点在空间上的分布。</p>
+                    <p>地图视图的作用并不是替代散点图，而是体现"距离 MRT"这一变量背后的真实空间关系。</p>
+                    
+                    <h4>2.4 为什么加入时间趋势视图？</h4>
+                    <p>项目还增加了一个时间趋势辅助图，用于展示不同年份的平均房价变化。</p>
+                    <p>该图以：</p>
+                    <ul>
+                        <li>横轴：年份</li>
+                        <li>纵轴：平均房价</li>
+                    </ul>
+                    <p>通过折线图展示不同时间段内房价的变化趋势。</p>
+                    
+                    <h3>3. 外部资源引用</h3>
+                    <h4>数据来源</h4>
+                    <p><strong>新加坡 HDB 转售数据</strong></p>
+                    <ul>
+                        <li>来源：data.gov.sg</li>
+                        <li>数据集名称：Resale flat prices based on registration date from Jan-2017 onwards</li>
+                        <li>链接：<a href="https://data.gov.sg/" target="_blank">https://data.gov.sg/</a></li>
+                    </ul>
+                    <p>该数据集提供房屋转售价格、房型、区域、面积、交易时间等信息。</p>
+                    
+                    <p><strong>MRT 站点数据</strong></p>
+                    <ul>
+                        <li>来源：Kaggle / data.gov.sg</li>
+                        <li>数据集名称：Full list of MRT and LRT stations in Singapore</li>
+                        <li>MRT & LRT stations in Singapore (Jan 2025)</li>
+                        <li>链接：<a href="https://www.kaggle.com/" target="_blank">https://www.kaggle.com/</a></li>
+                    </ul>
+                    <p>该数据集提供各 MRT 站点的名称及经纬度，以及每套房屋与最近 MRT 的距离。</p>
+                    
+                    <h4>使用的技术与库</h4>
+                    <ul>
+                        <li>Vega-Lite：用于构建交互式图表</li>
+                        <li>HTML / CSS / JavaScript：用于网页布局与交互控制</li>
+                        <li>GitHub Pages：用于在线部署</li>
+                    </ul>
+                    
+                    <h3>4. 开发流程概述</h3>
+                    <p>整个项目预计耗时约 25–30 小时。</p>
+                    
+                    <h4>第一阶段：选题与数据探索（约 4 小时）</h4>
+                    <ul>
+                        <li>选定题目</li>
+                        <li>查找并下载 HDB 与 MRT 数据</li>
+                        <li>浏览数据字段</li>
+                        <li>确定研究问题</li>
+                        <li>尝试初步绘制图表</li>
+                    </ul>
+                    
+                    <h4>第二阶段：数据处理（约 6 小时）</h4>
+                    <ul>
+                        <li>清洗无效数据</li>
+                        <li>统一字段名称</li>
+                        <li>计算每个房屋与最近 MRT 的距离</li>
+                        <li>合并 HDB 与 MRT 数据</li>
+                    </ul>
+                    
+                    <h4>第三阶段：实现可视化与交互（约 10 小时）</h4>
+                    <ul>
+                        <li>使用 Vega-Lite 绘制散点图</li>
+                        <li>添加筛选器、滑块与 Tooltip</li>
+                        <li>实现缩放、拖动和趋势线</li>
+                        <li>调整布局与配色</li>
+                    </ul>
+                    
+                    <h4>第四阶段：部署与测试（约 3 小时）</h4>
+                    <ul>
+                        <li>上传至 GitHub 仓库</li>
+                        <li>使用 GitHub Pages 部署网页</li>
+                        <li>修复路径、数据加载与布局问题</li>
+                    </ul>
+                    
+                    <h4>第五阶段：撰写说明文档（约 2–3 小时）</h4>
+                    <ul>
+                        <li>总结研究问题</li>
+                        <li>解释设计决策</li>
+                        <li>列出数据来源与参考资料</li>
+                    </ul>
+                </div>
             </div>
         </div>
     </div>
@@ -330,6 +714,7 @@
                 document.getElementById('scatter-container').style.display = 'none';
                 document.getElementById('map-container').style.display = 'none';
                 document.getElementById('time-container').style.display = 'none';
+                document.getElementById('documentation-container').style.display = 'none';
                 
                 // 显示选中的图表容器
                 const chartId = this.getAttribute('data-chart');
@@ -339,6 +724,8 @@
                     document.getElementById('map-container').style.display = 'block';
                 } else if (chartId === 'time-trend') {
                     document.getElementById('time-container').style.display = 'block';
+                } else if (chartId === 'documentation') {
+                    document.getElementById('documentation-container').style.display = 'block';
                 }
             });
         });
@@ -373,6 +760,7 @@
                 document.getElementById('scatter-container').style.display = 'none';
                 document.getElementById('map-container').style.display = 'none';
                 document.getElementById('time-container').style.display = 'none';
+                document.getElementById('documentation-container').style.display = 'none';
                 
                 // 显示选中的图表容器
                 const chartId = this.getAttribute('data-chart');
@@ -382,6 +770,8 @@
                     document.getElementById('map-container').style.display = 'block';
                 } else if (chartId === 'time-trend') {
                     document.getElementById('time-container').style.display = 'block';
+                } else if (chartId === 'documentation') {
+                    document.getElementById('documentation-container').style.display = 'block';
                 }
                 
                 // 切换图表后应用当前筛选条件
