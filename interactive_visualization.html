@@ -348,6 +348,7 @@
             const year = document.getElementById('year-select').value;
             const town = document.getElementById('town-select').value;
             const flatType = document.getElementById('flat-type-select').value;
+            console.log('筛选条件变化:', { year, town, flatType });
             updateCharts(year, town, flatType);
         }
         
@@ -390,47 +391,117 @@
         
         // 更新图表数据
         function updateCharts(year, town, flatType) {
-            // 构建筛选条件
-            const yearFilter = year === 'all' ? true : `datum.year == "${year}"`;
-            const townFilter = town === 'all' ? true : `datum.town == "${town}"`;
-            const flatTypeFilter = flatType === 'all' ? true : `datum.flat_type == "${flatType}"`;
+            // 为散点图创建spec
+            const scatterSpec = {
+                "title": "房价与地铁距离关系",
+                "data": { "url": dataUrl },
+                "transform": [
+                    {"calculate": "datum.closest_mrt_dist / 1000", "as": "mrt_distance_km"}
+                ],
+                "mark": { "type": "point", "opacity": 0.6 },
+                "encoding": {
+                    "x": { "field": "mrt_distance_km", "type": "quantitative", "title": "距离最近MRT (km)", "scale": { "zero": true } },
+                    "y": { "field": "resale_price", "type": "quantitative", "title": "房价 (S$)" },
+                    "color": { "field": "town", "type": "nominal", "title": "区域", "scale": { "scheme": "category20" } },
+                    "size": { "field": "floor_area_sqm", "type": "quantitative", "title": "面积 (sqm)" },
+                    "tooltip": [
+                        {"field": "address", "type": "nominal", "title": "地址"},
+                        {"field": "resale_price", "type": "quantitative", "title": "房价", "format": "$.2f"},
+                        {"field": "closest_mrt", "type": "nominal", "title": "最近MRT"},
+                        {"field": "mrt_distance_km", "type": "quantitative", "title": "距离MRT (km)", "format": ".2f"},
+                        {"field": "floor_area_sqm", "type": "quantitative", "title": "面积 (sqm)"},
+                        {"field": "flat_type", "type": "nominal", "title": "户型"},
+                        {"field": "year", "type": "ordinal", "title": "年份"}
+                    ]
+                },
+                "width": 800,
+                "height": 400,
+                "selection": {
+                    "zoom": { "type": "interval", "bind": "scales" }
+                }
+            };
             
-            // 为散点图添加筛选
-            const scatterFilteredSpec = JSON.parse(JSON.stringify(scatterSpec));
-            scatterFilteredSpec.transform.push(
-                {"filter": yearFilter},
-                {"filter": townFilter},
-                {"filter": flatTypeFilter}
-            );
+            // 为地图创建spec
+            const mapSpec = {
+                "title": "房源分布",
+                "data": { "url": dataUrl },
+                "mark": { "type": "circle", "opacity": 0.6 },
+                "projection": { "type": "mercator", "center": [103.8, 1.35], "scale": 100000 },
+                "encoding": {
+                    "longitude": { "field": "longitude", "type": "quantitative" },
+                    "latitude": { "field": "latitude", "type": "quantitative" },
+                    "color": { "field": "town", "type": "nominal", "title": "区域" },
+                    "size": { "field": "resale_price", "type": "quantitative", "scale": { "domain": [200000, 1000000], "range": [5, 20] } },
+                    "tooltip": [
+                        {"field": "address", "type": "nominal", "title": "地址"},
+                        {"field": "resale_price", "type": "quantitative", "title": "房价", "format": "$.2f"},
+                        {"field": "closest_mrt", "type": "nominal", "title": "最近MRT"},
+                        {"field": "town", "type": "nominal", "title": "区域"}
+                    ]
+                },
+                "width": 500,
+                "height": 400
+            };
             
-            // 为地图添加筛选
-            const mapFilteredSpec = JSON.parse(JSON.stringify(mapSpec));
-            mapFilteredSpec.transform = [
-                {"filter": yearFilter},
-                {"filter": townFilter},
-                {"filter": flatTypeFilter}
-            ];
+            // 为时间趋势图创建spec
+            const timeSpec = {
+                "title": "房价时间趋势",
+                "data": { "url": dataUrl },
+                "transform": [
+                    {
+                        "aggregate": [
+                            {"op": "mean", "field": "resale_price", "as": "avg_price"}
+                        ],
+                        "groupby": ["year"]
+                    }
+                ],
+                "mark": { "type": "line", "stroke": "#4c78a8", "strokeWidth": 3 },
+                "encoding": {
+                    "x": { "field": "year", "type": "ordinal", "title": "年份" },
+                    "y": { "field": "avg_price", "type": "quantitative", "title": "平均房价 (S$)" },
+                    "tooltip": [
+                        {"field": "year", "type": "ordinal", "title": "年份"},
+                        {"field": "avg_price", "type": "quantitative", "title": "平均房价", "format": "$.2f"}
+                    ]
+                },
+                "width": 500,
+                "height": 400,
+                "selection": {
+                    "zoom": { "type": "interval", "bind": "scales" }
+                }
+            };
             
-            // 为时间趋势图添加筛选
-            const timeFilteredSpec = JSON.parse(JSON.stringify(timeSpec));
-            timeFilteredSpec.transform.unshift(
-                {"filter": yearFilter},
-                {"filter": townFilter},
-                {"filter": flatTypeFilter}
-            );
+            // 添加筛选条件
+            if (year !== 'all') {
+                scatterSpec.transform.push({"filter": `datum.year == "${year}"`});
+                mapSpec.transform = mapSpec.transform || [];
+                mapSpec.transform.push({"filter": `datum.year == "${year}"`});
+                timeSpec.transform = timeSpec.transform || [];
+                timeSpec.transform.unshift({"filter": `datum.year == "${year}"`});
+            }
             
-            // 重新渲染图表
-            vegaEmbed('#scatter-plot', scatterFilteredSpec, {
-                actions: false
-            });
+            if (town !== 'all') {
+                scatterSpec.transform.push({"filter": `datum.town == "${town}"`});
+                mapSpec.transform = mapSpec.transform || [];
+                mapSpec.transform.push({"filter": `datum.town == "${town}"`});
+                timeSpec.transform = timeSpec.transform || [];
+                timeSpec.transform.unshift({"filter": `datum.town == "${town}"`});
+            }
             
-            vegaEmbed('#map-view', mapFilteredSpec, {
-                actions: false
-            });
+            if (flatType !== 'all') {
+                scatterSpec.transform.push({"filter": `datum.flat_type == "${flatType}"`});
+                mapSpec.transform = mapSpec.transform || [];
+                mapSpec.transform.push({"filter": `datum.flat_type == "${flatType}"`});
+                timeSpec.transform = timeSpec.transform || [];
+                timeSpec.transform.unshift({"filter": `datum.flat_type == "${flatType}"`});
+            }
             
-            vegaEmbed('#time-trend', timeFilteredSpec, {
-                actions: false
-            });
+            console.log('渲染图表，筛选条件:', { year, town, flatType });
+            
+            // 渲染图表
+            vegaEmbed('#scatter-plot', scatterSpec);
+            vegaEmbed('#map-view', mapSpec);
+            vegaEmbed('#time-trend', timeSpec);
         }
         
         // 初始加载时应用筛选条件
