@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>测试可视化</title>
+    <script src="https://cdn.jsdelivr.net/npm/vega@5"></script>
+    <script src="https://cdn.jsdelivr.net/npm/vega-lite@5"></script>
+    <script src="https://cdn.jsdelivr.net/npm/vega-embed@6"></script>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .chart { margin: 20px 0; }
+    </style>
+</head>
+<body>
+    <h1>测试可视化</h1>
+    <div id="test-chart" class="chart"></div>
+    
+    <script>
+        const spec = {
+            "data": {
+                "values": [
+                    {"x": 1, "y": 2}, {"x": 2, "y": 4}, {"x": 3, "y": 6}, {"x": 4, "y": 8}, {"x": 5, "y": 10}
+                ]
+            },
+            "mark": "point",
+            "encoding": {
+                "x": {"field": "x", "type": "quantitative"},
+                "y": {"field": "y", "type": "quantitative"}
+            }
+        };
+        
+        vegaEmbed('#test-chart', spec);
+    </script>
+</body>
+</html>

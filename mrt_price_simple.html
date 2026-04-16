@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>地铁距离与房价关系可视化</title>
+    <script src="https://cdn.jsdelivr.net/npm/vega@5"></script>
+    <script src="https://cdn.jsdelivr.net/npm/vega-lite@5"></script>
+    <script src="https://cdn.jsdelivr.net/npm/vega-embed@6"></script>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .container { max-width: 1200px; margin: 0 auto; }
+        .chart { margin: 20px 0; }
+        h1 { text-align: center; color: #333; }
+        .row { display: flex; gap: 20px; margin: 20px 0; }
+        .col { flex: 1; }
+        @media (max-width: 768px) {
+            .row { flex-direction: column; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>离地铁越近，房价真的越高吗？不同区域差异如何</h1>
+        
+        <!-- 主散点图 -->
+        <div class="chart">
+            <h2>房价与地铁距离关系</h2>
+            <div id="scatter-plot"></div>
+        </div>
+        
+        <div class="row">
+            <!-- 地图视图 -->
+            <div class="col">
+                <h2>房源与MRT分布</h2>
+                <div id="map-view"></div>
+            </div>
+            
+            <!-- 时间趋势图 -->
+            <div class="col">
+                <h2>房价时间趋势</h2>
+                <div id="time-trend"></div>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        // 数据URL
+        const dataUrl = 'resource/resale-flat-prices-based-on-registration-date-from-jan-2017-onwards_locationdata.csv';
+        
+        // 主散点图
+        const scatterSpec = {
+            "title": "房价与地铁距离关系",
+            "data": {
+                "url": dataUrl
+            },
+            "transform": [
+                {
+                    "calculate": "datum.closest_mrt_dist / 1000",
+                    "as": "mrt_distance_km"
+                }
+            ],
+            "mark": "point",
+            "encoding": {
+                "x": {
+                    "field": "mrt_distance_km",
+                    "type": "quantitative",
+                    "title": "距离最近MRT (km)",
+                    "scale": { "zero": true }
+                },
+                "y": {
+                    "field": "resale_price",
+                    "type": "quantitative",
+                    "title": "房价 (S$)"
+                },
+                "color": {
+                    "field": "town",
+                    "type": "nominal",
+                    "title": "区域"
+                },
+                "size": {
+                    "field": "floor_area_sqm",
+                    "type": "quantitative",
+                    "title": "面积 (sqm)"
+                },
+                "tooltip": [
+                    {"field": "address", "type": "nominal", "title": "地址"},
+                    {"field": "resale_price", "type": "quantitative", "title": "房价", "format": "$.2f"},
+                    {"field": "closest_mrt", "type": "nominal", "title": "最近MRT"},
+                    {"field": "mrt_distance_km", "type": "quantitative", "title": "距离MRT (km)", "format": ".2f"},
+                    {"field": "floor_area_sqm", "type": "quantitative", "title": "面积 (sqm)"},
+                    {"field": "flat_type", "type": "nominal", "title": "户型"},
+                    {"field": "year", "type": "ordinal", "title": "年份"}
+                ]
+            },
+            "width": 800,
+            "height": 400
+        };
+        
+        // 地图视图
+        const mapSpec = {
+            "title": "房源分布",
+            "data": {
+                "url": dataUrl
+            },
+            "mark": "circle",
+            "projection": {
+                "type": "mercator",
+                "center": [103.8, 1.35],
+                "scale": 100000
+            },
+            "encoding": {
+                "longitude": {
+                    "field": "longitude",
+                    "type": "quantitative"
+                },
+                "latitude": {
+                    "field": "latitude",
+                    "type": "quantitative"
+                },
+                "color": {
+                    "field": "town",
+                    "type": "nominal",
+                    "title": "区域"
+                },
+                "size": {
+                    "value": 5
+                },
+                "tooltip": [
+                    {"field": "address", "type": "nominal", "title": "地址"},
+                    {"field": "resale_price", "type": "quantitative", "title": "房价", "format": "$.2f"},
+                    {"field": "closest_mrt", "type": "nominal", "title": "最近MRT"},
+                    {"field": "town", "type": "nominal", "title": "区域"}
+                ]
+            },
+            "width": 500,
+            "height": 400
+        };
+        
+        // 时间趋势图
+        const timeSpec = {
+            "title": "房价时间趋势",
+            "data": {
+                "url": dataUrl
+            },
+            "transform": [
+                {
+                    "aggregate": [
+                        {"op": "mean", "field": "resale_price", "as": "avg_price"}
+                    ],
+                    "groupby": ["year"]
+                }
+            ],
+            "mark": "line",
+            "encoding": {
+                "x": {
+                    "field": "year",
+                    "type": "ordinal",
+                    "title": "年份"
+                },
+                "y": {
+                    "field": "avg_price",
+                    "type": "quantitative",
+                    "title": "平均房价 (S$)"
+                },
+                "tooltip": [
+                    {"field": "year", "type": "ordinal", "title": "年份"},
+                    {"field": "avg_price", "type": "quantitative", "title": "平均房价", "format": "$.2f"}
+                ]
+            },
+            "width": 500,
+            "height": 400
+        };
+        
+        // 渲染图表
+        vegaEmbed('#scatter-plot', scatterSpec);
+        vegaEmbed('#map-view', mapSpec);
+        vegaEmbed('#time-trend', timeSpec);
+    </script>
+</body>
+</html>

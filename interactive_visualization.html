@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>地铁距离与房价关系可视化</title>
+    <script src="https://cdn.jsdelivr.net/npm/vega@5"></script>
+    <script src="https://cdn.jsdelivr.net/npm/vega-lite@5"></script>
+    <script src="https://cdn.jsdelivr.net/npm/vega-embed@6"></script>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 0; background-color: #f5f5f5; display: flex; }
+        .sidebar { width: 200px; background-color: #333; color: white; padding: 20px; height: 100vh; position: fixed; }
+        .sidebar h3 { margin-top: 0; color: #fff; }
+        .sidebar ul { list-style: none; padding: 0; }
+        .sidebar li { margin: 10px 0; }
+        .sidebar a { color: #ddd; text-decoration: none; display: block; padding: 10px; border-radius: 5px; }
+        .sidebar a:hover, .sidebar a.active { background-color: #555; color: white; }
+        .container { flex: 1; margin-left: 220px; padding: 20px; }
+        .chart-container { max-width: 1200px; margin: 0 auto; background-color: white; padding: 20px; border-radius: 10px; box-shadow: 0 0 10px rgba(0,0,0,0.1); margin-bottom: 20px; }
+        .chart { margin: 20px 0; }
+        h1 { text-align: center; color: #333; }
+        h2 { color: #555; border-bottom: 2px solid #e0e0e0; padding-bottom: 10px; }
+        .row { display: flex; gap: 20px; margin: 20px 0; }
+        .col { flex: 1; }
+        .loading { text-align: center; padding: 20px; color: #666; }
+        #filters { display: flex; gap: 20px; margin-bottom: 20px; flex-wrap: wrap; }
+        @media (max-width: 768px) {
+            body { flex-direction: column; }
+            .sidebar { width: 100%; height: auto; position: relative; }
+            .container { margin-left: 0; }
+            .row { flex-direction: column; }
+        }
+    </style>
+</head>
+<body>
+    <!-- 侧边栏 -->
+    <div class="sidebar">
+        <h3>图表选择</h3>
+        <ul>
+            <li><a href="#" class="chart-link active" data-chart="scatter-plot">房价与地铁距离</a></li>
+            <li><a href="#" class="chart-link" data-chart="map-view">房源分布地图</a></li>
+            <li><a href="#" class="chart-link" data-chart="time-trend">房价时间趋势</a></li>
+        </ul>
+    </div>
+    
+    <div class="container">
+        <h1>离地铁越近，房价真的越高吗？不同区域差异如何</h1>
+        
+        <!-- 筛选器 -->
+        <div class="chart-container">
+            <h2>数据筛选</h2>
+            <div id="filters">
+                <div>
+                    <label for="year-select">年份：</label>
+                    <select id="year-select">
+                        <option value="all">全部</option>
+                        <option value="2017">2017</option>
+                        <option value="2018">2018</option>
+                        <option value="2019">2019</option>
+                        <option value="2020">2020</option>
+                        <option value="2021">2021</option>
+                        <option value="2022">2022</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="town-select">区域：</label>
+                    <select id="town-select">
+                        <option value="all">全部</option>
+                        <option value="ANG MO KIO">宏茂桥</option>
+                        <option value="BEDOK">勿洛</option>
+                        <option value="BISHAN">碧山</option>
+                        <option value="BUKIT BATOK">武吉巴督</option>
+                        <option value="BUKIT MERAH">红山</option>
+                        <option value="BUKIT PANJANG">武吉班让</option>
+                        <option value="BUKIT TIMAH">武吉知马</option>
+                        <option value="CENTRAL AREA">中心区</option>
+                        <option value="CHOA CHU KANG">蔡厝港</option>
+                        <option value="CLEMENTI">金文泰</option>
+                        <option value="GEYLANG">芽笼</option>
+                        <option value="HOUGANG">后港</option>
+                        <option value="JURONG EAST">裕廊东</option>
+                        <option value="JURONG WEST">裕廊西</option>
+                        <option value="KALLANG/WHAMPOA">加冷/黄埔</option>
+                        <option value="MARINE PARADE">马林百列</option>
+                        <option value="PASIR RIS">巴西立</option>
+                        <option value="PUNGGOL">榜鹅</option>
+                        <option value="QUEENSTOWN">女皇镇</option>
+                        <option value="SEMBAWANG">三巴旺</option>
+                        <option value="SENGKANG">盛港</option>
+                        <option value="SERANGOON">实龙岗</option>
+                        <option value="TAMPINES">淡滨尼</option>
+                        <option value="TOA PAYOH">大巴窑</option>
+                        <option value="WOODLANDS">兀兰</option>
+                        <option value="YISHUN">义顺</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="flat-type-select">户型：</label>
+                    <select id="flat-type-select">
+                        <option value="all">全部</option>
+                        <option value="1 ROOM">1房</option>
+                        <option value="2 ROOM">2房</option>
+                        <option value="3 ROOM">3房</option>
+                        <option value="4 ROOM">4房</option>
+                        <option value="5 ROOM">5房</option>
+                        <option value="EXECUTIVE">行政房</option>
+                        <option value="MULTI-GENERATION">多代同堂</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 主散点图 -->
+        <div class="chart-container" id="scatter-container">
+            <h2>房价与地铁距离关系</h2>
+            <div id="scatter-plot">
+                <div class="loading">加载中...</div>
+            </div>
+        </div>
+        
+        <!-- 地图视图 -->
+        <div class="chart-container" id="map-container" style="display: none;">
+            <h2>房源与MRT分布</h2>
+            <div id="map-view">
+                <div class="loading">加载中...</div>
+            </div>
+        </div>
+        
+        <!-- 时间趋势图 -->
+        <div class="chart-container" id="time-container" style="display: none;">
+            <h2>房价时间趋势</h2>
+            <div id="time-trend">
+                <div class="loading">加载中...</div>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        // 数据URL
+        const dataUrl = 'resource/resale-flat-prices-based-on-registration-date-from-jan-2017-onwards_locationdata.csv';
+        
+        // 主散点图
+        const scatterSpec = {
+            "title": "房价与地铁距离关系",
+            "data": {
+                "url": dataUrl
+            },
+            "transform": [
+                {
+                    "calculate": "datum.closest_mrt_dist / 1000",
+                    "as": "mrt_distance_km"
+                }
+            ],
+            "mark": {
+                "type": "point",
+                "opacity": 0.6,
+                "stroke": "black",
+                "strokeWidth": 0.5
+            },
+            "encoding": {
+                "x": {
+                    "field": "mrt_distance_km",
+                    "type": "quantitative",
+                    "title": "距离最近MRT (km)",
+                    "scale": { "zero": true }
+                },
+                "y": {
+                    "field": "resale_price",
+                    "type": "quantitative",
+                    "title": "房价 (S$)"
+                },
+                "color": {
+                    "field": "town",
+                    "type": "nominal",
+                    "title": "区域"
+                },
+                "size": {
+                    "field": "floor_area_sqm",
+                    "type": "quantitative",
+                    "title": "面积 (sqm)"
+                },
+                "tooltip": [
+                    {"field": "address", "type": "nominal", "title": "地址"},
+                    {"field": "resale_price", "type": "quantitative", "title": "房价", "format": "$.2f"},
+                    {"field": "closest_mrt", "type": "nominal", "title": "最近MRT"},
+                    {"field": "mrt_distance_km", "type": "quantitative", "title": "距离MRT (km)", "format": ".2f"},
+                    {"field": "floor_area_sqm", "type": "quantitative", "title": "面积 (sqm)"},
+                    {"field": "flat_type", "type": "nominal", "title": "户型"},
+                    {"field": "year", "type": "ordinal", "title": "年份"}
+                ]
+            },
+            "width": 800,
+            "height": 400,
+            "selection": {
+                "zoom": {
+                    "type": "interval",
+                    "bind": "scales"
+                }
+            }
+        };
+        
+        // 地图视图
+        const mapSpec = {
+            "title": "房源分布",
+            "data": {
+                "url": dataUrl
+            },
+            "mark": {
+                "type": "circle",
+                "opacity": 0.6
+            },
+            "projection": {
+                "type": "mercator",
+                "center": [103.8, 1.35],
+                "scale": 100000
+            },
+            "encoding": {
+                "longitude": {
+                    "field": "longitude",
+                    "type": "quantitative"
+                },
+                "latitude": {
+                    "field": "latitude",
+                    "type": "quantitative"
+                },
+                "color": {
+                    "field": "town",
+                    "type": "nominal",
+                    "title": "区域"
+                },
+                "size": {
+                    "field": "resale_price",
+                    "type": "quantitative",
+                    "scale": {
+                        "domain": [200000, 1000000],
+                        "range": [5, 20]
+                    }
+                },
+                "tooltip": [
+                    {"field": "address", "type": "nominal", "title": "地址"},
+                    {"field": "resale_price", "type": "quantitative", "title": "房价", "format": "$.2f"},
+                    {"field": "closest_mrt", "type": "nominal", "title": "最近MRT"},
+                    {"field": "town", "type": "nominal", "title": "区域"}
+                ]
+            },
+            "width": 500,
+            "height": 400
+        };
+        
+        // 时间趋势图
+        const timeSpec = {
+            "title": "房价时间趋势",
+            "data": {
+                "url": dataUrl
+            },
+            "transform": [
+                {
+                    "aggregate": [
+                        {"op": "mean", "field": "resale_price", "as": "avg_price"}
+                    ],
+                    "groupby": ["year"]
+                }
+            ],
+            "mark": {
+                "type": "line",
+                "stroke": "#4c78a8",
+                "strokeWidth": 3
+            },
+            "encoding": {
+                "x": {
+                    "field": "year",
+                    "type": "ordinal",
+                    "title": "年份"
+                },
+                "y": {
+                    "field": "avg_price",
+                    "type": "quantitative",
+                    "title": "平均房价 (S$)"
+                },
+                "tooltip": [
+                    {"field": "year", "type": "ordinal", "title": "年份"},
+                    {"field": "avg_price", "type": "quantitative", "title": "平均房价", "format": "$.2f"}
+                ]
+            },
+            "width": 500,
+            "height": 400,
+            "selection": {
+                "zoom": {
+                    "type": "interval",
+                    "bind": "scales"
+                }
+            }
+        };
+        
+        // 渲染图表并获取视图实例
+        let scatterView, mapView, timeView;
+        
+        // 渲染所有图表
+        vegaEmbed('#scatter-plot', scatterSpec, {
+            actions: false
+        }).then(result => {
+            scatterView = result.view;
+        });
+        
+        vegaEmbed('#map-view', mapSpec, {
+            actions: false
+        }).then(result => {
+            mapView = result.view;
+        });
+        
+        vegaEmbed('#time-trend', timeSpec, {
+            actions: false
+        }).then(result => {
+            timeView = result.view;
+        });
+        
+        // 侧边栏图表切换功能
+        document.querySelectorAll('.chart-link').forEach(link => {
+            link.addEventListener('click', function(e) {
+                e.preventDefault();
+                
+                // 移除所有链接的active类
+                document.querySelectorAll('.chart-link').forEach(item => {
+                    item.classList.remove('active');
+                });
+                
+                // 添加当前链接的active类
+                this.classList.add('active');
+                
+                // 隐藏所有图表容器
+                document.getElementById('scatter-container').style.display = 'none';
+                document.getElementById('map-container').style.display = 'none';
+                document.getElementById('time-container').style.display = 'none';
+                
+                // 显示选中的图表容器
+                const chartId = this.getAttribute('data-chart');
+                if (chartId === 'scatter-plot') {
+                    document.getElementById('scatter-container').style.display = 'block';
+                } else if (chartId === 'map-view') {
+                    document.getElementById('map-container').style.display = 'block';
+                } else if (chartId === 'time-trend') {
+                    document.getElementById('time-container').style.display = 'block';
+                }
+            });
+        });
+        
+        // 筛选器事件处理
+        function handleFilterChange() {
+            const year = document.getElementById('year-select').value;
+            const town = document.getElementById('town-select').value;
+            const flatType = document.getElementById('flat-type-select').value;
+            updateCharts(year, town, flatType);
+        }
+        
+        document.getElementById('year-select').addEventListener('change', handleFilterChange);
+        document.getElementById('town-select').addEventListener('change', handleFilterChange);
+        document.getElementById('flat-type-select').addEventListener('change', handleFilterChange);
+        
+        // 侧边栏图表切换功能
+        document.querySelectorAll('.chart-link').forEach(link => {
+            link.addEventListener('click', function(e) {
+                e.preventDefault();
+                
+                // 移除所有链接的active类
+                document.querySelectorAll('.chart-link').forEach(item => {
+                    item.classList.remove('active');
+                });
+                
+                // 添加当前链接的active类
+                this.classList.add('active');
+                
+                // 隐藏所有图表容器
+                document.getElementById('scatter-container').style.display = 'none';
+                document.getElementById('map-container').style.display = 'none';
+                document.getElementById('time-container').style.display = 'none';
+                
+                // 显示选中的图表容器
+                const chartId = this.getAttribute('data-chart');
+                if (chartId === 'scatter-plot') {
+                    document.getElementById('scatter-container').style.display = 'block';
+                } else if (chartId === 'map-view') {
+                    document.getElementById('map-container').style.display = 'block';
+                } else if (chartId === 'time-trend') {
+                    document.getElementById('time-container').style.display = 'block';
+                }
+                
+                // 切换图表后应用当前筛选条件
+                handleFilterChange();
+            });
+        });
+        
+        // 更新图表数据
+        function updateCharts(year, town, flatType) {
+            // 构建筛选条件
+            const yearFilter = year === 'all' ? true : `datum.year == "${year}"`;
+            const townFilter = town === 'all' ? true : `datum.town == "${town}"`;
+            const flatTypeFilter = flatType === 'all' ? true : `datum.flat_type == "${flatType}"`;
+            
+            // 为散点图添加筛选
+            const scatterFilteredSpec = JSON.parse(JSON.stringify(scatterSpec));
+            scatterFilteredSpec.transform.push(
+                {"filter": yearFilter},
+                {"filter": townFilter},
+                {"filter": flatTypeFilter}
+            );
+            
+            // 为地图添加筛选
+            const mapFilteredSpec = JSON.parse(JSON.stringify(mapSpec));
+            mapFilteredSpec.transform = [
+                {"filter": yearFilter},
+                {"filter": townFilter},
+                {"filter": flatTypeFilter}
+            ];
+            
+            // 为时间趋势图添加筛选
+            const timeFilteredSpec = JSON.parse(JSON.stringify(timeSpec));
+            timeFilteredSpec.transform.unshift(
+                {"filter": yearFilter},
+                {"filter": townFilter},
+                {"filter": flatTypeFilter}
+            );
+            
+            // 重新渲染图表
+            vegaEmbed('#scatter-plot', scatterFilteredSpec, {
+                actions: false
+            });
+            
+            vegaEmbed('#map-view', mapFilteredSpec, {
+                actions: false
+            });
+            
+            vegaEmbed('#time-trend', timeFilteredSpec, {
+                actions: false
+            });
+        }
+        
+        // 初始加载时应用筛选条件
+        window.onload = function() {
+            handleFilterChange();
+        };
+    </script>
+</body>
+</html>
